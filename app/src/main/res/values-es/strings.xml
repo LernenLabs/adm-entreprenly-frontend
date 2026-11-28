@@ -95,6 +95,14 @@
     <string name="order_timeline_cancelled">Pedido cancelado</string>
     <string name="order_timeline_blocked">Bloqueado por demasiados comprobantes rechazados</string>
     <string name="order_timeline_in_progress">Pedido en curso con el bot</string>
+    <string name="order_storefront_source">App de compras</string>
+    <string name="order_storefront_confirm_action">Confirmar</string>
+    <string name="order_storefront_cancel_action">Cancelar pedido</string>
+    <string name="order_storefront_confirm_title">¿Confirmar el pedido %1$s?</string>
+    <string name="order_storefront_cancel_title">¿Cancelar el pedido %1$s?</string>
+    <string name="order_storefront_confirmed">Pedido confirmado</string>
+    <string name="order_storefront_cancelled">Pedido cancelado</string>
+    <string name="order_storefront_pending">Pendiente de confirmación</string>
     <string name="order_reject">Rechazar</string>
     <string name="order_approve">Aprobar pago</string>
     <string name="order_reject_title">Rechazar pago</string>

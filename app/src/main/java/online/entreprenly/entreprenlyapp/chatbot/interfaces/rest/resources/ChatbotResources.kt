@@ -41,7 +41,8 @@ data class ChatOrderResource(
     val hasReceipt: Boolean,
     val rejectionCount: Int,
     val createdAt: String?,
-    val receiptImage: String?
+    val receiptImage: String?,
+    val storefront: Boolean = false
 )
 
 data class UpdateChatOrderResource(val status: String, val hasReceipt: Boolean)
