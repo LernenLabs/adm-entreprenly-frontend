@@ -90,7 +90,7 @@ private enum class OrderFilter(@StringRes val label: Int, val matches: (ChatOrde
     })
 }
 
-/** Chatbot orders and conversations received through WhatsApp. */
+/** Customer orders and WhatsApp conversations. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrdersScreen(
@@ -150,7 +150,10 @@ fun OrdersScreen(
                 ) {
                     when (tab) {
                         ChatbotTab.ORDERS -> OrdersTab(s, filter, { filter = it }, onOpenOrder)
-                        ChatbotTab.CONVERSATIONS -> ConversationsTab(s.conversations, onOpenConversation)
+                        ChatbotTab.CONVERSATIONS -> {
+                            val storefrontIds = s.orders.filter { it.storefront }.map { it.conversationId }.toSet()
+                            ConversationsTab(s.conversations.filterNot { it.id in storefrontIds }, onOpenConversation)
+                        }
                     }
                 }
             }
@@ -269,7 +272,8 @@ private fun OrdersTab(
 
 @Composable
 private fun OrderCard(order: ChatOrder, conversation: Conversation?, onClick: () -> Unit) {
-    val clientName = conversation?.displayName ?: stringResource(R.string.chatbot_unknown_client)
+    val clientName = if (order.storefront) stringResource(R.string.order_storefront_source)
+        else conversation?.displayName ?: stringResource(R.string.chatbot_unknown_client)
     val subtitle = listOfNotNull(
         paymentLabel(order.paymentMethod),
         formatMoney(order.total),

@@ -114,14 +114,19 @@ fun OrderDetailScreen(
     val review by viewModel.review.collectAsState()
     var showReject by rememberSaveable { mutableStateOf(false) }
     var showApprove by rememberSaveable { mutableStateOf(false) }
+    var storefrontDecision by rememberSaveable(orderId) { mutableStateOf<Boolean?>(null) }
 
     // The review outcome belongs to this order only.
     LaunchedEffect(orderId) { viewModel.clearReview() }
 
     val ready = state as? ChatbotState.Ready
     val order = ready?.order(orderId)
-    val clientName = order?.let { ready.conversation(it.conversationId)?.displayName }
-        ?: stringResource(R.string.chatbot_unknown_client)
+    val clientName = if (order?.storefront == true) {
+        stringResource(R.string.order_storefront_source)
+    } else {
+        order?.let { ready.conversation(it.conversationId)?.displayName }
+            ?: stringResource(R.string.chatbot_unknown_client)
+    }
 
     Column(modifier.fillMaxSize()) {
         DetailTopBar(order, clientName, onBack)
@@ -135,7 +140,15 @@ fun OrderDetailScreen(
                     else OrderContent(order, review)
             }
         }
-        if (order != null && order.awaitingValidation) {
+        if (order?.awaitingStorefrontResponse == true) {
+            ReviewActions(
+                loading = review.loading,
+                onReject = { storefrontDecision = false },
+                onApprove = { storefrontDecision = true },
+                rejectLabel = R.string.order_storefront_cancel_action,
+                approveLabel = R.string.order_storefront_confirm_action
+            )
+        } else if (order?.awaitingValidation == true) {
             ReviewActions(
                 loading = review.loading,
                 onReject = { showReject = true },
@@ -144,6 +157,30 @@ fun OrderDetailScreen(
         }
     }
 
+    val decision = storefrontDecision
+    if (order?.awaitingStorefrontResponse == true && decision != null) {
+        AlertDialog(
+            onDismissRequest = { storefrontDecision = null },
+            title = {
+                val prompt = if (decision) R.string.order_storefront_confirm_title else R.string.order_storefront_cancel_title
+                Text(stringResource(prompt, order.orderNumber))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    storefrontDecision = null
+                    viewModel.respondToStorefrontOrder(order, decision)
+                }) {
+                    val action = if (decision) R.string.order_storefront_confirm_action else R.string.order_storefront_cancel_action
+                    Text(stringResource(action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { storefrontDecision = null }) {
+                    Text(stringResource(R.string.common_back))
+                }
+            }
+        )
+    }
     if (order != null && showReject) {
         RejectPaymentSheet(
             order = order,
@@ -217,7 +254,7 @@ private fun OrderContent(order: ChatOrder, review: FormState) {
 
         DetailCard {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ReceiptImage(order.receiptImage)
+                if (!order.storefront) ReceiptImage(order.receiptImage)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     order.items.forEach { item ->
                         Row {
@@ -321,9 +358,12 @@ private fun Timeline(order: ChatOrder) {
             when {
                 order.awaitingValidation -> stringResource(R.string.order_timeline_pending_validation) to StatusWarning
                 order.status == OrderStatus.WAITING_PAYMENT -> stringResource(R.string.order_timeline_awaiting_payment) to StatusInfo
+                order.status == OrderStatus.CONFIRMED && order.storefront ->
+                    stringResource(R.string.order_storefront_confirmed) to StatusSuccess
                 order.status == OrderStatus.CONFIRMED -> stringResource(R.string.order_timeline_confirmed) to StatusSuccess
                 order.status == OrderStatus.CANCELLED -> stringResource(R.string.order_timeline_cancelled) to StatusDanger
                 order.status == OrderStatus.BLOCKED -> stringResource(R.string.order_timeline_blocked) to StatusDanger
+                order.storefront -> stringResource(R.string.order_storefront_pending) to StatusNeutral
                 else -> stringResource(R.string.order_timeline_in_progress) to StatusNeutral
             }
         )
@@ -339,7 +379,13 @@ private fun Timeline(order: ChatOrder) {
 }
 
 @Composable
-private fun ReviewActions(loading: Boolean, onReject: () -> Unit, onApprove: () -> Unit) {
+private fun ReviewActions(
+    loading: Boolean,
+    onReject: () -> Unit,
+    onApprove: () -> Unit,
+    @StringRes rejectLabel: Int = R.string.order_reject,
+    @StringRes approveLabel: Int = R.string.order_approve
+) {
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
         Row(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
@@ -354,7 +400,7 @@ private fun ReviewActions(loading: Boolean, onReject: () -> Unit, onApprove: () 
             ) {
                 Icon(Icons.Filled.Close, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.order_reject), fontWeight = FontWeight.Bold)
+                Text(stringResource(rejectLabel), fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onApprove,
@@ -368,7 +414,7 @@ private fun ReviewActions(loading: Boolean, onReject: () -> Unit, onApprove: () 
                 } else {
                     Icon(Icons.Filled.Check, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.order_approve), fontWeight = FontWeight.Bold)
+                    Text(stringResource(approveLabel), fontWeight = FontWeight.Bold)
                 }
             }
         }
