@@ -104,6 +104,14 @@
     <string name="order_timeline_cancelled">Order cancelled</string>
     <string name="order_timeline_blocked">Blocked after too many rejected receipts</string>
     <string name="order_timeline_in_progress">Order in progress with the bot</string>
+    <string name="order_storefront_source">Shopping app</string>
+    <string name="order_storefront_confirm_action">Confirm</string>
+    <string name="order_storefront_cancel_action">Cancel order</string>
+    <string name="order_storefront_confirm_title">Confirm order %1$s?</string>
+    <string name="order_storefront_cancel_title">Cancel order %1$s?</string>
+    <string name="order_storefront_confirmed">Order confirmed</string>
+    <string name="order_storefront_cancelled">Order cancelled</string>
+    <string name="order_storefront_pending">Waiting for store confirmation</string>
     <string name="order_reject">Reject</string>
     <string name="order_approve">Approve payment</string>
     <string name="order_reject_title">Reject payment</string>

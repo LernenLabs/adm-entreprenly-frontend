@@ -57,7 +57,8 @@ fun ChatOrderResource.toEntity() = ChatOrder(
     hasReceipt = hasReceipt,
     rejectionCount = rejectionCount,
     createdAt = createdAt.toInstantOrNull(),
-    receiptImage = receiptImage
+    receiptImage = receiptImage,
+    storefront = storefront
 )
 
 fun OrderStatus.toUpdateResource(hasReceipt: Boolean) = UpdateChatOrderResource(name, hasReceipt)

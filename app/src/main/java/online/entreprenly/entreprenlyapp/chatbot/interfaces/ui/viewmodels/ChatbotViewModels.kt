@@ -24,6 +24,7 @@ import online.entreprenly.entreprenlyapp.chatbot.domain.model.aggregates.ChatOrd
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.aggregates.Conversation
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.ApproveOrderPaymentCommand
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.RejectOrderPaymentCommand
+import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.RespondToStorefrontOrderCommand
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.SendChatMessageCommand
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.queries.GetAllChatOrdersQuery
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.queries.GetAllConversationsQuery
@@ -94,17 +95,33 @@ class OrdersViewModel(
         chatOrderCommandService.handle(RejectOrderPaymentCommand(order.id, order.conversationId, message))
     }
 
+    fun respondToStorefrontOrder(order: ChatOrder, confirmed: Boolean) {
+        if (!order.awaitingStorefrontResponse) return
+        val feedback = if (confirmed) R.string.order_storefront_confirmed else R.string.order_storefront_cancelled
+        review(feedback) {
+            chatOrderCommandService.handle(RespondToStorefrontOrderCommand(order.id, confirmed))
+        }
+    }
+
     fun clearReview() {
         _review.value = FormState()
     }
 
-    /** On success the list is reloaded: the backend already deducted stock / counted the rejection. */
+    /** Reloads the orders after the backend saves a decision. */
     private fun review(@StringRes success: Int, action: suspend () -> Result<ChatOrder>) {
         if (_review.value.loading) return
         _review.value = FormState(loading = true)
         viewModelScope.launch {
             _review.value = when (val r = action()) {
                 is Result.Success -> {
+                    if (r.value.storefront) {
+                        val ready = _state.value as? ChatbotState.Ready
+                        if (ready != null) {
+                            _state.value = ready.copy(
+                                orders = ready.orders.map { if (it.id == r.value.id) r.value else it }
+                            )
+                        }
+                    }
                     refresh()
                     FormState(success = UiText.Res(success))
                 }
@@ -122,7 +139,10 @@ class OrdersViewModel(
     fun refresh(silent: Boolean = false) {
         val current = _state.value
         if (silent && (current !is ChatbotState.Ready || loadJob?.isActive == true)) return
-        if (!silent) _state.value = if (current is ChatbotState.Ready) current.copy(refreshing = true) else ChatbotState.Loading
+        if (!silent) {
+            loadJob?.cancel()
+            _state.value = if (current is ChatbotState.Ready) current.copy(refreshing = true) else ChatbotState.Loading
+        }
         loadJob = viewModelScope.launch {
             val loaded = load()
             val linked = (_state.value as? ChatbotState.Ready)?.justLinked == true
@@ -137,12 +157,16 @@ class OrdersViewModel(
     fun pollConnection() {
         viewModelScope.launch {
             val connection = (whatsAppConnectionQueryService.handle(GetWhatsAppConnectionQuery) as? Result.Success)
-                ?.value ?: return@launch
+                ?.value
+            if (connection == null) {
+                refresh(silent = true)
+                return@launch
+            }
             val ready = _state.value as? ChatbotState.Ready ?: return@launch
             val linkedNow = ready.connection?.connected != true && connection.connected
             _state.value = ready.copy(connection = connection, justLinked = ready.justLinked || linkedNow)
-            // Messages that arrived while linking show up without a manual refresh.
-            if (linkedNow) refresh()
+            // Refresh orders even when WhatsApp stays disconnected.
+            if (linkedNow) refresh() else refresh(silent = true)
         }
     }
 

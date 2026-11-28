@@ -4,6 +4,7 @@ import online.entreprenly.entreprenlyapp.chatbot.application.commandservices.Cha
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.aggregates.ChatOrder
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.ApproveOrderPaymentCommand
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.RejectOrderPaymentCommand
+import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.RespondToStorefrontOrderCommand
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.commands.SendChatMessageCommand
 import online.entreprenly.entreprenlyapp.chatbot.domain.model.valueobjects.OrderStatus
 import online.entreprenly.entreprenlyapp.chatbot.domain.repositories.ChatMessageRepository
@@ -24,6 +25,11 @@ class ChatOrderCommandServiceImpl(
     override suspend fun handle(command: RejectOrderPaymentCommand): Result<ChatOrder> =
         chatOrderRepository.updateStatus(command.orderId, OrderStatus.WAITING_PAYMENT, hasReceipt = false)
             .also { notifyClient(it, command.conversationId, command.message) }
+
+    override suspend fun handle(command: RespondToStorefrontOrderCommand): Result<ChatOrder> {
+        val status = if (command.confirmed) OrderStatus.CONFIRMED else OrderStatus.CANCELLED
+        return chatOrderRepository.updateStatus(command.orderId, status, hasReceipt = false)
+    }
 
     /**
      * Sends [message] as a bot message once the status change succeeded; the backend relays bot
